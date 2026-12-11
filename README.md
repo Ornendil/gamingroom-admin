@@ -63,3 +63,13 @@ This app is built with a Vite base path of `/admin/`.
 1. Run `npm run build`.
 2. Deploy the contents of `dist/` where your API serves the admin frontend from `/admin/`.
 3. Keep the static assets from `public/` alongside the built output so the manifest, icons, logos, and `robots.txt` are available.
+
+## Polling regression checks
+
+```sh
+node --test tests/polling.test.mjs
+```
+
+Session polling waits for the previous request to finish, keeps a single timer
+across tab visibility changes, pauses while editing, and stops on unmount.
+Request failures leave the last successful data visible and allow later polls.
