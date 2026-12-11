@@ -1,3 +1,4 @@
+import { startPolling } from '../../helpers/polling.mjs';
 // CalendarComponent.jsx
 import React from 'react';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -44,44 +45,14 @@ function CalendarComponent({ sessions, settings, onLogout }) {
         isEditingRef.current = isEditing; // Keep the ref updated with the latest value
     }, [isEditing]);
 
-    useEffect(() => {
-        let isPollingActive = true;
-
-        const fetchData = async () => {
-            if (!isEditingRef.current && isPollingActive) {
-                getSessions(setData);
-            }
-
-            // Schedule the next fetch only if polling is still active
-            if (isPollingActive) {
-                setTimeout(fetchData, 5000);
-            }
-        };
-
-        fetchData();
-        // let interval = setInterval(fetchData, 10000); // Start the interval initially
-    
-        const handleVisibilityChange = () => {
-            if (document.hidden) {
-                isPollingActive = false;
-            } else {
-                // Resume polling when the page becomes visible
-                if (!isPollingActive) {
-                    isPollingActive = true;
-                    fetchData(); // Trigger an immediate fetch when coming back to visibility
-                }
-            }
-        };
-    
-        // Add event listener for visibility change
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-    
-        // Cleanup
-        return () => {
-            isPollingActive = false; // Stop polling when the component unmounts
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
-        };
-    }, []);
+    useEffect(() => startPolling({
+        request: () => getSessions((sessions) => {
+            if (!isEditingRef.current) setData(sessions);
+        }),
+        isPaused: () => isEditingRef.current,
+        onError: (error) => console.error('Session polling failed:', error),
+        document,
+    }), []);
     
 
     const addDataEntry = useCallback((newDataEntry) => {
