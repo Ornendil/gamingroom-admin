@@ -1,49 +1,42 @@
 import { useEffect, useState } from 'react';
-import { refreshAccessToken } from '../functions';
+import { authClient } from '../functions';
 
 function useAuth() {
-    const [accessToken, setAccessToken] = useState(null);
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
-
-    // Check if user has a valid session on component mount
+    const [state, setState] = useState(authClient.getState());
     useEffect(() => {
-        const verifySession = async () => {
-            try {
-                // Call the function and pass the setState functions
-                await refreshAccessToken(setAccessToken, setIsLoggedIn);
-            } catch (error) {
-                console.error('Failed to verify session:', error);
-                setIsLoggedIn(false);
-            }
-            setIsLoading(false);
+        const update = () => setState(authClient.getState());
+        window.addEventListener('auth-state-changed', update);
+        let lastCheck = 0;
+        const verify = () => {
+            lastCheck = Date.now();
+            return authClient.refresh().catch(() => {});
         };
-
-        // Run this check on initial load to see if the user is logged in
-        verifySession();
+        const wake = () => { if (!document.hidden && Date.now() - lastCheck >= 30_000 && authClient.getState().status !== 'anonymous') verify(); };
+        const storageChanged = event => {
+            const subject = token => {
+                try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; }
+                catch { return null; }
+            };
+            if (event.key === null || (event.key === 'accessToken' &&
+                (!event.newValue || subject(event.oldValue) !== subject(event.newValue)))) authClient.sessionChanged();
+        };
+        verify();
+        // Also checks CSRF/session health while the calendar is being edited.
+        const timer = setInterval(() => {
+            if (authClient.getState().status !== 'anonymous') verify();
+        }, 60_000);
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('online', wake);
+        window.addEventListener('storage', storageChanged);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener('auth-state-changed', update);
+            document.removeEventListener('visibilitychange', wake);
+            window.removeEventListener('online', wake);
+            window.removeEventListener('storage', storageChanged);
+        };
     }, []);
-
-    // Refresh token every time the Access Token is about to expire
-    useEffect(() => {
-        if (accessToken) {
-            // Decode the JWT to get the expiration time
-            const payload = JSON.parse(atob(accessToken.split('.')[1]));
-            const expiresIn = payload.exp * 1000 - Date.now();
-
-            // Refresh the token a few minutes before it actually expires
-            const refreshTimeout = expiresIn - 5 * 60 * 1000; // 5 minutes in milliseconds
-
-            // Set a timer to refresh the token
-            const timer = setTimeout(() => {
-                refreshAccessToken(setAccessToken, setIsLoggedIn);
-            }, refreshTimeout);
-
-            // Cleanup timer on component unmount
-            return () => clearTimeout(timer);
-        }
-    }, [accessToken]);
-
-    return { accessToken, isLoggedIn, setAccessToken, setIsLoggedIn, isLoading };
+    return { ...state, isLoggedIn: state.status === 'authenticated', isLoading: state.status === 'checking',
+        retry: () => authClient.refresh().catch(() => {}) };
 }
-
 export default useAuth;

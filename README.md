@@ -73,3 +73,45 @@ node --test tests/polling.test.mjs
 Session polling waits for the previous request to finish, keeps a single timer
 across tab visibility changes, pauses while editing, and stops on unmount.
 Request failures leave the last successful data visible and allow later polls.
+
+## Admin login and connection state
+
+Authentication is checked on startup and every minute, including while editing.
+Returning to a tab or reconnecting checks again (recent checks are reused to
+avoid bursts). Both the access token and CSRF token are renewed together.
+An expired refresh cookie takes the user back to login. A connection/polling
+failure hides the calendar and blocks changes until access is rechecked and a
+fresh session list has loaded. Requests time out after 15 seconds. A suspended
+browser detects expiry when it resumes; it cannot check while suspended.
+
+Known 401 and CSRF rejection responses can be repaired and retried once because
+they precede mutations. Network errors and server errors on writes are never
+automatically retried: the outcome may be uncertain. A failed new-session save
+keeps its form open and shows an error. Check the calendar before submitting an
+uncertain operation again. Other operation failures are shown above the calendar.
+Logout removes the local calendar even when the server cannot confirm logout.
+
+Separate PCs have independent cookies/storage; the API does not enforce a
+single login per username. Edge password synchronization can autofill the same
+username on both PCs. Use separate Edge profiles or disable password sync if
+each desk must remember a different login. The login form uses standard
+username/password autocomplete and the header shows the authenticated username.
+Tabs in one browser profile share cookies: signing in as another user or logging
+out takes other tabs back to login rather than allowing actions under a stale
+identity. Routine same-user token refreshes do not log out other tabs.
+
+Deploy the API refresh changes **before** this frontend: `/api/refresh/` must
+return `accessToken`, `csrfToken` and `username`. Then run `npm run build` and
+publish `dist/`. Run `node --test tests/*.test.mjs` for authentication and polling
+regression tests.
+
+Optional browser regression test (requires Playwright and its Chromium, plus a
+running Vite server):
+
+```sh
+ADMIN_TEST_URL=http://127.0.0.1:3000/admin/ node tests/auth-browser.cjs
+```
+
+Set `CHROMIUM_PATH` to use an installed browser instead. All API calls are
+intercepted by the test. It checks failed-save feedback, stale-calendar hiding
+and background expiry in the rendered UI.

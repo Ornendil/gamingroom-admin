@@ -35,7 +35,8 @@ function getDeviceList(settings) {
 
 
 function CalendarComponent({ sessions, settings, onLogout }) {
-    const [data, setData] = useState(sessions); // This will store your fetched data
+    const [data, setData] = useState(sessions);
+    const [dataReady, setDataReady] = useState(false); // This will store your fetched data
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [newSessionDetails, setNewSessionDetails] = useState({});
     const [isEditing, setIsEditing] = useState(false);
@@ -47,7 +48,7 @@ function CalendarComponent({ sessions, settings, onLogout }) {
 
     useEffect(() => startPolling({
         request: () => getSessions((sessions) => {
-            if (!isEditingRef.current) setData(sessions);
+            if (!isEditingRef.current) { setData(sessions); setDataReady(true); }
         }),
         isPaused: () => isEditingRef.current,
         onError: (error) => console.error('Session polling failed:', error),
@@ -113,6 +114,8 @@ function CalendarComponent({ sessions, settings, onLogout }) {
     };
 
     const devices = getDeviceList(settings);
+
+    if (!dataReady) return <p role="status">Henter oppdatert oversikt…</p>;
 
     return (
         <div className='calendar-wrapper'>
