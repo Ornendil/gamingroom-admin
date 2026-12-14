@@ -18,7 +18,13 @@ const sessions = [
 
 function App() {
 
-    const { isLoggedIn, setIsLoggedIn, isLoading } = useAuth();
+    const { isLoggedIn, isLoading, status, message, retry, username } = useAuth();
+    const [operationError, setOperationError] = useState('');
+    useEffect(() => {
+        const failed = event => setOperationError(event.detail);
+        window.addEventListener('api-operation-failed', failed);
+        return () => window.removeEventListener('api-operation-failed', failed);
+    }, []);
 
     const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -54,12 +60,13 @@ function App() {
         return () => clearInterval(clockInterval); // Clear interval on component unmount
     }, []);
 
-    const handleLogin = (username, password) => {
-        login(username, password, setIsLoggedIn);
+    const handleLogin = async (username, password) => {
+        await login(username, password);
+        setOperationError('');
     };
 
     const handleLogout = () => {
-        logout(setIsLoggedIn);
+        logout();
     };
 
 
@@ -91,6 +98,15 @@ function App() {
                 </header>
             </div>
         );
+    }
+
+    if (status === 'unavailable') {
+        return <div className="App" role="alert">
+            <h1>Forbindelsen må kontrolleres</h1>
+            <p>{message}</p><p>Oversikten er skjult fordi dataene kan være utdaterte.</p>
+            <button onClick={retry}>Prøv igjen</button>
+            <button onClick={handleLogout}>Logg ut</button>
+        </div>;
     }
 
     if (isLoggedIn) {
@@ -135,17 +151,19 @@ function App() {
                     {settings ? (
                         <>
                             <ExampleSessions statuses={settings.statuses} />
+                            <span>Innlogget som {username || "administrator"}</span>
                             <div className="button" onClick={handleLogout}>Logg ut</div>
                         </>
                     ) : (
                         <div>Laster tenant…</div>
                     )}
                 </header>
+                {operationError && <div role="alert">{operationError}<button onClick={() => setOperationError('')}>Lukk melding</button></div>}
                 <CalendarComponent sessions={sessions} settings={settings} />
             </div>
         );
     } else {
-        return (<div className="App"><LoginFormComponent onLogin={handleLogin} tenantLogo={tenantLogo} /></div>);
+        return (<div className="App"><LoginFormComponent onLogin={handleLogin} tenantLogo={tenantLogo} message={message} /></div>);
     }
 
 }

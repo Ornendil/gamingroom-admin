@@ -1,4 +1,10 @@
 import { apiUrl } from "./helpers/baseUrl";
+import { createAuthClient } from './helpers/authClient.mjs';
+
+export const authClient = createAuthClient({
+    fetch: (...args) => fetch(...args), storage: localStorage, url: apiUrl,
+    notify: () => window.dispatchEvent(new Event('auth-state-changed')),
+});
 
 export function getToday() {// Get the current day's name
     const days = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
@@ -37,50 +43,15 @@ export async function apiRequest(
     additionalHeaders = {}
 ) {
 
-    const csrfToken = localStorage.getItem('csrfToken');
-
-    // Determine the URL and body based on method
-    const url = method === 'GET' 
-        ? apiUrl(`/api/${endpoint}/?${new URLSearchParams(data).toString()}`)
-        : apiUrl(`/api/${endpoint}/`);
-    const body = method === 'POST'
-        ? new URLSearchParams(data).toString()
-        : undefined;
-
     try {
-        const response = await fetch(url, {
-            method,
-            credentials: 'include',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`,
-                'X-CSRF-Token': csrfToken,
-                ...additionalHeaders, // Include any additional headers if needed
-            },
-            body,
-        });
-
-        if (!response.ok) {
-            if (response.status === 401) {
-                // Handle unauthorized errors by logging out
-                logout();
-                throw new Error('Unauthorized - Logging out');
-            }
-            throw new Error(`Network response was not ok: ${response.status}`);
-        }
-
-        const responseData = await response.json();
-
-        // Update the state if applicable
-        if (updateState && typeof updateState === 'function') {
-            updateState(responseData);
-        }
-
+        const responseData = await authClient.request(endpoint, data, method, additionalHeaders);
+        if (typeof updateState === 'function') updateState(responseData);
         return responseData;
-
     } catch (error) {
-        console.error(`Error with API request to ${endpoint}:`, error);
-        throw error; // Re-throw the error for further handling if needed
+        if (method !== 'GET') window.dispatchEvent(new CustomEvent('api-operation-failed', {
+            detail: 'Endringen ble ikke bekreftet. Kontroller oversikten før du prøver igjen. ' + error.message,
+        }));
+        throw error;
     }
 }
 
@@ -165,121 +136,13 @@ export function getSessions(setData){
 
 
 
-export async function login(username, password, setIsLoggedIn) {
-    try {
-        const returnData = await generateLoginTokens(username, password);
-        if (returnData.status === 'success') {
-            localStorage.setItem('accessToken', returnData.accessToken);
-            localStorage.setItem('csrfToken', returnData.csrfToken);
-            setIsLoggedIn(true);
-        } else {
-            console.log('Wrong credentials or something.');
-        }
-    } catch (error) {
-        console.error('Error logging in:', error);
-    }
-};
-
-export async function logout(setIsLoggedIn) {
-    try {
-
-        const csrfToken = localStorage.getItem("csrfToken");
-
-        // Call the logout endpoint to clear the refresh token server-side
-        const response = await fetch(apiUrl('/api/logout/'), {
-            method: 'POST',
-            credentials: 'include', // Send cookies along with the request
-            headers: {
-                'Content-Type': 'application/json',
-                ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
-            }
-        });
-
-        if (!response.ok) {
-            const text = await response.text().catch(() => "");
-            console.error('Failed to log out on the server', response.status, text);
-            return;
-        }
-
-        // Clear access token from local storage
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('csrfToken');
-
-        // Optionally clear other related states
-        setIsLoggedIn(false);
-        // setAccessToken(null);
-        
-    } catch (error) {
-        console.error('Error logging out:', error);
-    }
-};
-
-
-
-export function generateLoginTokens(username, password) {
-    return fetch(apiUrl('/api/login/'), {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({ "username":username, "password":password })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json();
-    })
-    .then(data => {
-        if (data.status === 'success') {
-            // Return the tokens for further use
-            return data;
-        } else {
-            throw new Error(data.message);
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-    });
+export async function login(username, password) {
+    return authClient.login(username, password);
 }
 
-// Function to refresh the Access Token using the Refresh Token
-export async function refreshAccessToken(setAccessToken, setIsLoggedIn) {
-    try {
-        const response = await fetch(apiUrl('/api/refresh/'), {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error('Failed to refresh access token');
-        }
-
-        const data = await response.json();
-
-        if (data.accessToken) {
-            setAccessToken(data.accessToken);
-            localStorage.setItem('accessToken', data.accessToken);
-            setIsLoggedIn(true);
-        } else {
-            // setIsLoggedIn(false);
-            logout(setIsLoggedIn);
-            throw new Error('Access Token not provided');
-        }
-    } catch (error) {
-        if (error.message === 'Failed to refresh access token') {
-        } else {
-            console.error('Error refreshing access token:', error);
-        }
-        logout(setIsLoggedIn);
-    }
-};
-
+export async function logout() {
+    return authClient.logout();
+}
 
 export function checkForValidDrop(event, getTimeSlotBelow, getDraggableBelow) {
     const timeSlot = getTimeSlotBelow(event.clientX, event.clientY);

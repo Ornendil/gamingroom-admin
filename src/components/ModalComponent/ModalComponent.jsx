@@ -7,15 +7,19 @@ Modal.setAppElement('#root'); // Replace '#root' with your app root element ID
 function NewSessionModal({ isOpen, settings, timeSlotsToday, sessionDetails, onRequestClose, onSave }) {
     const [lnr, setLnr] = useState('');
     const [name, setName] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const nameInputRef = useRef(null);
     const cardInputRef = useRef(null);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!computed) return; // or show an error
+        if (!computed || saving) return; // or show an error
 
-        onSave({
+        setSaving(true); setSaveError('');
+        try {
+        await onSave({
             ...sessionDetails,
             timeSlot: computed.timeSlot,
             fra: computed.fra,
@@ -26,11 +30,14 @@ function NewSessionModal({ isOpen, settings, timeSlotsToday, sessionDetails, onR
 
 
         onRequestClose();
+        } catch (error) {
+            setSaveError('Lagringen ble ikke bekreftet. Kontroller oversikten før du prøver igjen. ' + error.message);
+        } finally { setSaving(false); }
     };
 
     useEffect(() => {
         if (isOpen) {
-            setLnr('');
+            setLnr(''); setSaveError('');
             setName('');
             setTimeout(() => {
                 if (nameInputRef.current) {
@@ -106,6 +113,7 @@ function NewSessionModal({ isOpen, settings, timeSlotsToday, sessionDetails, onR
         >
             <h2>Legg til ny spiller</h2>
             <form onSubmit={handleSubmit}>
+                {saveError && <p role="alert">{saveError}</p>}
                 <div className={styles.formSection}>
                     <label htmlFor="station">Stasjon:</label>
                     <span>{sessionDetails.computer}</span>
@@ -138,7 +146,7 @@ function NewSessionModal({ isOpen, settings, timeSlotsToday, sessionDetails, onR
                     />
                 </div>
                 <div className={styles.formSection}>
-                    <button type="submit">Lagre</button>
+                    <button type="submit" disabled={saving}>{saving ? "Lagrer…" : "Lagre"}</button>
                     <button type="button" onClick={onRequestClose}>Angre</button>
                 </div>
             </form>
