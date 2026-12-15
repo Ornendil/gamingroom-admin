@@ -1,3 +1,4 @@
+import { countDailySessions, dailySessionLimit, playerKey } from '../../helpers/dailySessions.mjs';
 import { startPolling } from '../../helpers/polling.mjs';
 // CalendarComponent.jsx
 import React from 'react';
@@ -114,6 +115,8 @@ function CalendarComponent({ sessions, settings, onLogout }) {
     };
 
     const devices = getDeviceList(settings);
+    const dailyCounts = useMemo(() => countDailySessions(data), [data]);
+    const dailyLimit = dailySessionLimit(settings?.tenant?.maxDailySessions);
 
     if (!dataReady) return <p role="status">Henter oppdatert oversikt…</p>;
 
@@ -181,6 +184,8 @@ function CalendarComponent({ sessions, settings, onLogout }) {
                             key={session.id}
                             index={index}
                             session={session}
+                            dailySessionCount={dailyCounts.get(playerKey(session)) || 0}
+                            maxDailySessions={dailyLimit}
                             updateDataEntry={updateDataEntry}
                             removeDataEntry={removeDataEntry}
                             setData={setData}

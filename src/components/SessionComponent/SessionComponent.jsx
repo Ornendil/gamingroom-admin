@@ -56,6 +56,8 @@ function getFraTilFromStartSlot(startSlot1, durationSlots, timeSlots) {
 
 function SessionComponent({
     session,
+    dailySessionCount = 0,
+    maxDailySessions = 2,
     onClick,
     settings,
     devices = [],
@@ -190,11 +192,14 @@ function SessionComponent({
         // Handle cancel logic if necessary
     };
 
+    const dailyLimitReached = dailySessionCount >= maxDailySessions;
+    const dailyLimitLabel = `${dailySessionCount} registrerte økter i dag. Dagsgrensen er ${maxDailySessions}.`;
+
     return (
         <>
             <div
                 ref={ref}
-                className={sessionClass}
+                className={`${sessionClass} ${dailyLimitReached ? styles.hasDailyLimitBadge : ""}`}
                 title={tooltip}
                 onContextMenu={handleContextMenu}
                 // onClick={() => onClick(session)}
@@ -204,6 +209,12 @@ function SessionComponent({
                     gridColumnStart: col
                 }}
             >
+                {dailyLimitReached && <span
+                    className={styles.dailyLimitBadge}
+                    role="img"
+                    aria-label={dailyLimitLabel}
+                    title={dailyLimitLabel}
+                >{dailySessionCount}/{maxDailySessions}</span>}
                 <div className={styles.left}>
                     <div className={styles.navnDiv}>
                         {/* <span className={styles["icon-user"]}></span> */}

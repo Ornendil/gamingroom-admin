@@ -90,3 +90,23 @@ input.navn{
 .examples {
     display: flex;
 }
+
+.hasDailyLimitBadge {
+    position: relative;
+    padding-right: calc(var(--padding) + 2.5em);
+}
+
+.dailyLimitBadge {
+    position: absolute;
+    top: .2em;
+    right: .25em;
+    padding: .1em .4em;
+    border: 1px solid #8a4b00;
+    border-radius: 1em;
+    background: #fff0c2;
+    color: #613400;
+    font-size: .75em;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+}
