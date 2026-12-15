@@ -115,3 +115,21 @@ ADMIN_TEST_URL=http://127.0.0.1:3000/admin/ node tests/auth-browser.cjs
 Set `CHROMIUM_PATH` to use an installed browser instead. All API calls are
 intercepted by the test. It checks failed-save feedback, stale-calendar hiding
 and background expiry in the rendered UI.
+
+## Daily player limit badge
+
+`maxDailySessions` from the tenant API defaults to 2 (positive integer). All
+reservations for a matching library-number/name pair receive a top-right `2/2`
+badge when the daily count reaches the limit; higher counts show e.g. `3/2`.
+Counts use today's session list across every device, including finished sessions.
+Names/numbers are compared ignoring case and surrounding whitespace, with Unicode
+normalization. A blank library number groups by name; blank names are not grouped.
+Counts update after saving, editing, deleting and polling. Deleted reservations
+are not counted. This is a visual reminder, not API enforcement of a daily quota.
+The API list currently caps admin results at 500; counts cover the returned list.
+
+Run `node --test tests/dailySessions.test.mjs` for counting/configuration checks.
+With Playwright installed and Vite running, the optional rendered UI check is
+`ADMIN_TEST_URL=http://127.0.0.1:3000/admin/ node tests/daily-badge-browser.cjs`.
+Set `CHROMIUM_PATH` to use an installed browser. API calls are mocked; it checks
+corner placement, matching pairs, edits and tenant-specific limits.
